@@ -1,7 +1,7 @@
 import { decodeFunctionData, parseAbiItem, toFunctionSelector, type Hex } from "viem";
 import { NextRequest, NextResponse } from "next/server";
 import { COMMON_ABI } from "@/lib/abis";
-import { accepts, discovery, paid } from "@/lib/x402";
+import { accepts, discovery, paid, SERVICE_NAME, SERVICE_TAGS } from "@/lib/x402";
 
 const SELECTORS = new Map(
   COMMON_ABI.map((item) => {
@@ -75,54 +75,62 @@ async function handle(request: NextRequest) {
   return NextResponse.json(await decodeCalldata(data as Hex));
 }
 
+const CALLDATA =
+  "0xa9059cbb00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000003e8";
+
 const output = {
   example: {
     selector: "0xa9059cbb",
     signature: "transfer(address,uint256)",
     functionName: "transfer",
     args: ["0x0000000000000000000000000000000000000001", "1000"],
-    rawData: "0xa9059cbb00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000003e8",
+    rawData: CALLDATA,
   },
   schema: {
     type: "object",
+    required: ["selector", "signature", "functionName", "args", "rawData"],
     properties: {
-      selector: { type: "string" },
-      signature: { type: ["string", "null"] },
-      functionName: { type: ["string", "null"] },
-      args: { type: "array" },
-      rawData: { type: "string" },
+      selector: { type: "string", description: "4-byte function selector" },
+      signature: { type: ["string", "null"], description: "Resolved function signature, or null if unknown" },
+      functionName: { type: ["string", "null"], description: "Function name, or null if unknown" },
+      args: { type: "array", description: "Decoded arguments; integers are decimal strings" },
+      rawData: { type: "string", description: "Original 0x-prefixed calldata" },
     },
   },
 };
 
 export const GET = paid("GET /api/calldata", "/api/calldata", handle, () => ({
   accepts: accepts("$0.0008", "$0.001"),
-  description: "Decode EVM calldata into a function signature and arguments.",
+  description: "Decode EVM calldata into a function selector, signature, and arguments.",
   mimeType: "application/json",
-  serviceName: "onchainTools402",
-  tags: ["onchain", "evm", "utilities", "calldata"],
+  serviceName: SERVICE_NAME,
+  tags: SERVICE_TAGS,
   extensions: discovery({
-    input: { data: "0xa9059cbb" },
-    inputSchema: { properties: { data: { type: "string" } }, required: ["data"] },
+    input: { data: CALLDATA },
+    inputSchema: {
+      type: "object",
+      properties: {
+        data: { type: "string", description: "0x-prefixed calldata with a 4-byte selector" },
+      },
+      required: ["data"],
+    },
     output,
   }),
 }));
 
 export const POST = paid("POST /api/calldata", "/api/calldata", handle, () => ({
   accepts: accepts("$0.0008", "$0.001"),
-  description: "Decode EVM calldata into a function signature and arguments.",
+  description: "Decode EVM calldata into a function selector, signature, and arguments.",
   mimeType: "application/json",
-  serviceName: "onchainTools402",
-  tags: ["onchain", "evm", "utilities", "calldata"],
+  serviceName: SERVICE_NAME,
+  tags: SERVICE_TAGS,
   extensions: discovery({
     bodyType: "json",
-    input: { data: "0xa9059cbb", chain: "base" },
+    input: { data: CALLDATA },
     inputSchema: {
+      type: "object",
       properties: {
-        data: { type: "string" },
-        to: { type: "string" },
-        value: { type: "string" },
-        chain: { type: "string" },
+        data: { type: "string", description: "0x-prefixed calldata with a 4-byte selector" },
       },
       required: ["data"],
     },

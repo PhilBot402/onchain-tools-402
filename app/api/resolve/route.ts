@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { L2_RESOLVER_ABI } from "@/lib/abis";
 import { evmClient } from "@/lib/rpc";
 import { LABELS } from "@/lib/tokens";
-import { accepts, discovery, paid } from "@/lib/x402";
+import { accepts, discovery, paid, SERVICE_NAME, SERVICE_TAGS } from "@/lib/x402";
 
 const L2_RESOLVER = "0xC6d566A56A1aFf6508b41f6c90ff131615583BCD" as const;
 const BASE_REVERSE_NODE = namehash("80002105.reverse");
@@ -90,11 +90,20 @@ export const GET = paid("GET /api/resolve", "/api/resolve", handle, () => ({
   accepts: accepts("$0.0008", "$0.001"),
   description: "Resolve ENS names, Basenames, and reverse records for EVM addresses.",
   mimeType: "application/json",
-  serviceName: "onchainTools402",
-  tags: ["onchain", "evm", "utilities", "ens", "basenames"],
+  serviceName: SERVICE_NAME,
+  tags: SERVICE_TAGS,
   extensions: discovery({
     input: { query: "vitalik.eth" },
-    inputSchema: { properties: { query: { type: "string" } }, required: ["query"] },
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          description: "EVM address, ENS name ending in .eth, or Basename ending in .base.eth",
+        },
+      },
+      required: ["query"],
+    },
     output: {
       example: {
         query: "vitalik.eth",
@@ -106,13 +115,14 @@ export const GET = paid("GET /api/resolve", "/api/resolve", handle, () => ({
       },
       schema: {
         type: "object",
+        required: ["query", "vm", "address", "ens", "basename", "label"],
         properties: {
-          query: { type: "string" },
-          vm: { type: "string" },
-          address: { type: ["string", "null"] },
-          ens: { type: ["string", "null"] },
-          basename: { type: ["string", "null"] },
-          label: { type: ["string", "null"] },
+          query: { type: "string", description: "Original query string" },
+          vm: { type: "string", enum: ["evm"], description: "Virtual machine family" },
+          address: { type: ["string", "null"], description: "Checksummed EVM address, or null if unresolved" },
+          ens: { type: ["string", "null"], description: "ENS name, or null" },
+          basename: { type: ["string", "null"], description: "Basename, or null" },
+          label: { type: ["string", "null"], description: "Known contract label, or null" },
         },
       },
     },

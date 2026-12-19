@@ -98,7 +98,7 @@ const ENDPOINTS: Array<{
     method: "POST",
     path: "/api/rpc/[chain]",
     requestPath: "/api/rpc/base",
-    description: "Pay-per-call JSON-RPC proxy with 3-tier fallback.",
+    description: "JSON-RPC access across Base, Ethereum, Arbitrum, Optimism, Polygon, and Solana.",
     chains: ["base", "ethereum", "arbitrum", "optimism", "polygon", "solana"],
     prices: [
       { scheme: "batch", label: "$0.0008" },
@@ -212,6 +212,24 @@ function ChainIcon({ chain }: { chain: QueryChain }) {
   }
 }
 
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={`h-3 w-3 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+      aria-hidden
+    >
+      <path
+        fill="currentColor"
+        d="M4.2 6.2a.75.75 0 0 1 1.06 0L8 8.94l2.74-2.74a.75.75 0 1 1 1.06 1.06l-3.27 3.27a.75.75 0 0 1-1.06 0L4.2 7.26a.75.75 0 0 1 0-1.06Z"
+      />
+    </svg>
+  );
+}
+
+const TOGGLE_BTN =
+  "inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors";
+
 function PaymentIcons({ scheme }: { scheme: Scheme }) {
   switch (scheme) {
     case "batch":
@@ -313,20 +331,32 @@ export function EndpointList() {
                 </span>
               ))}
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-3">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                aria-expanded={curlExpanded}
                 onClick={() => setCurlOpen(curlExpanded ? null : endpoint.path)}
-                className="text-xs text-zinc-400 hover:text-zinc-200"
+                className={`${TOGGLE_BTN} ${
+                  curlExpanded
+                    ? "border-zinc-400 bg-zinc-700 text-white hover:border-zinc-300 hover:bg-zinc-600 active:bg-zinc-500"
+                    : "border-zinc-600 bg-zinc-800 text-zinc-100 hover:border-zinc-400 hover:bg-zinc-700 active:bg-zinc-600"
+                }`}
               >
                 {curlExpanded ? "Hide curl" : "Show curl"}
+                <Chevron open={curlExpanded} />
               </button>
               <button
                 type="button"
+                aria-expanded={payExpanded}
                 onClick={() => loadPayment(endpoint)}
-                className="text-xs text-zinc-400 hover:text-zinc-200"
+                className={`${TOGGLE_BTN} ${
+                  payExpanded
+                    ? "border-amber-400/70 bg-amber-500/20 text-amber-50 hover:border-amber-300 hover:bg-amber-500/30 active:bg-amber-500/40"
+                    : "border-amber-500/50 bg-amber-500/10 text-amber-100 hover:border-amber-400 hover:bg-amber-500/20 active:bg-amber-500/30"
+                }`}
               >
                 {payExpanded ? "Hide 402" : "402 PaymentRequired"}
+                <Chevron open={payExpanded} />
               </button>
             </div>
             {curlExpanded ? (

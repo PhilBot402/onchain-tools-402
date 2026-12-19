@@ -15,6 +15,8 @@ import { getAddress, isAddress } from "viem";
 
 const EVM_NETWORK: Network = "eip155:8453";
 const SVM_NETWORK: Network = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+export const SERVICE_NAME = "onchainTools402";
+export const SERVICE_TAGS = ["onchain", "evm", "solana", "rpc", "developer-tools"];
 const PAYAI_URL = "https://facilitator.payai.network";
 const BUILDER_CODE_RE = /^[a-z0-9_]{1,32}$/;
 const SVM_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;

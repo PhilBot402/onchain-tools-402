@@ -1,7 +1,7 @@
 import { decodeErrorResult, type Hex } from "viem";
 import { NextRequest, NextResponse } from "next/server";
 import { evmClient, isEvmChain } from "@/lib/rpc";
-import { accepts, discovery, paid } from "@/lib/x402";
+import { accepts, discovery, paid, SERVICE_NAME, SERVICE_TAGS } from "@/lib/x402";
 
 function decodeRevert(data: Hex | undefined) {
   if (!data || data === "0x") return null;
@@ -68,25 +68,35 @@ async function handle(request: NextRequest) {
 
 export const POST = paid("POST /api/simulate", "/api/simulate", handle, () => ({
   accepts: accepts("$0.0016", "$0.002"),
-  description: "Simulate an EVM call and estimate gas with revert decoding.",
+  description: "Simulate an EVM contract call, estimate gas, and decode revert reasons.",
   mimeType: "application/json",
-  serviceName: "onchainTools402",
-  tags: ["onchain", "evm", "utilities", "simulate"],
+  serviceName: SERVICE_NAME,
+  tags: SERVICE_TAGS,
   extensions: discovery({
     bodyType: "json",
     input: {
       chain: "base",
+      from: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
       to: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       data: "0x70a08231000000000000000000000000d8da6bf26964af9d7eed9e03e53415d37aa96045",
     },
     inputSchema: {
+      type: "object",
       properties: {
-        chain: { type: "string" },
-        from: { type: "string" },
-        to: { type: "string" },
-        data: { type: "string" },
-        value: { type: "string" },
-        blockTag: { type: "string" },
+        chain: {
+          type: "string",
+          enum: ["base", "ethereum", "arbitrum", "optimism", "polygon"],
+          description: "EVM chain to simulate against",
+        },
+        from: { type: "string", description: "Optional sender address" },
+        to: { type: "string", description: "Contract or recipient address" },
+        data: { type: "string", description: "0x-prefixed calldata; defaults to 0x" },
+        value: { type: "string", description: "Optional wei value as a decimal string" },
+        blockTag: {
+          type: "string",
+          enum: ["latest", "pending", "safe", "finalized"],
+          description: "Block tag for the simulation; defaults to latest",
+        },
       },
       required: ["chain", "to"],
     },
@@ -95,17 +105,18 @@ export const POST = paid("POST /api/simulate", "/api/simulate", handle, () => ({
         success: true,
         chain: "base",
         gasUsed: "23456",
-        returnData: "0x",
+        returnData: "0x00000000000000000000000000000000000000000000000000000000000f4240",
         revertReason: null,
       },
       schema: {
         type: "object",
+        required: ["success", "chain", "gasUsed", "returnData", "revertReason"],
         properties: {
-          success: { type: "boolean" },
-          chain: { type: "string" },
-          gasUsed: { type: ["string", "null"] },
-          returnData: { type: "string" },
-          revertReason: { type: ["string", "null"] },
+          success: { type: "boolean", description: "True when the call did not revert" },
+          chain: { type: "string", description: "Chain that was simulated" },
+          gasUsed: { type: ["string", "null"], description: "Estimated gas as a decimal string, or null" },
+          returnData: { type: "string", description: "0x-prefixed return or revert data" },
+          revertReason: { type: ["string", "null"], description: "Decoded revert reason, or null on success" },
         },
       },
     },

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isEvmChain, type EvmChain } from "@/lib/rpc";
-import { accepts, discovery, paid } from "@/lib/x402";
+import { accepts, discovery, paid, SERVICE_NAME, SERVICE_TAGS } from "@/lib/x402";
 
 const NETWORK_ID: Record<EvmChain, string> = {
   ethereum: "1",
@@ -95,10 +95,10 @@ async function handle(request: NextRequest) {
 
 export const POST = paid("POST /api/trace", "/api/trace", handle, () => ({
   accepts: accepts("$0.008", "$0.01"),
-  description: "Deep-simulate an EVM transaction and return traces, logs, and state diffs.",
+  description: "Simulate an EVM transaction and return asset changes, logs, state diffs, and a call trace.",
   mimeType: "application/json",
-  serviceName: "onchainTools402",
-  tags: ["onchain", "evm", "utilities", "trace"],
+  serviceName: SERVICE_NAME,
+  tags: SERVICE_TAGS,
   extensions: discovery({
     bodyType: "json",
     input: {
@@ -108,15 +108,20 @@ export const POST = paid("POST /api/trace", "/api/trace", handle, () => ({
       data: "0x70a08231000000000000000000000000d8da6bf26964af9d7eed9e03e53415d37aa96045",
     },
     inputSchema: {
+      type: "object",
       properties: {
-        chain: { type: "string" },
-        from: { type: "string" },
-        to: { type: "string" },
-        data: { type: "string" },
-        value: { type: "string" },
-        gas: { type: "number" },
-        blockNumber: { type: "number" },
-        stateOverrides: { type: "object" },
+        chain: {
+          type: "string",
+          enum: ["base", "ethereum", "arbitrum", "optimism", "polygon"],
+          description: "EVM chain to simulate against",
+        },
+        from: { type: "string", description: "Sender address" },
+        to: { type: "string", description: "Contract or recipient address" },
+        data: { type: "string", description: "0x-prefixed calldata; defaults to 0x" },
+        value: { type: "string", description: "Optional wei value as a decimal string" },
+        gas: { type: "number", description: "Optional gas limit; defaults to 8000000" },
+        blockNumber: { type: "number", description: "Optional block number to simulate at" },
+        stateOverrides: { type: "object", description: "Optional state overrides keyed by address" },
       },
       required: ["chain", "from", "to"],
     },
@@ -130,20 +135,38 @@ export const POST = paid("POST /api/trace", "/api/trace", handle, () => ({
         assetChanges: [],
         stateDiffs: [],
         logs: [],
-        callTrace: {},
+        callTrace: {
+          type: "CALL",
+          from: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+          to: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          input: "0x70a08231000000000000000000000000d8da6bf26964af9d7eed9e03e53415d37aa96045",
+          output: "0x00000000000000000000000000000000000000000000000000000000000f4240",
+          gasUsed: 23456,
+        },
       },
       schema: {
         type: "object",
+        required: [
+          "success",
+          "chain",
+          "gasUsed",
+          "status",
+          "revertReason",
+          "assetChanges",
+          "stateDiffs",
+          "logs",
+          "callTrace",
+        ],
         properties: {
-          success: { type: "boolean" },
-          chain: { type: "string" },
-          gasUsed: { type: ["string", "null"] },
-          status: { type: "string" },
-          revertReason: { type: ["string", "null"] },
-          assetChanges: { type: "array" },
-          stateDiffs: { type: "array" },
-          logs: { type: "array" },
-          callTrace: {},
+          success: { type: "boolean", description: "True when the transaction succeeded" },
+          chain: { type: "string", description: "Chain that was simulated" },
+          gasUsed: { type: ["string", "null"], description: "Gas used as a decimal string, or null" },
+          status: { type: "string", enum: ["success", "reverted"], description: "Execution status" },
+          revertReason: { type: ["string", "null"], description: "Revert reason, or null on success" },
+          assetChanges: { type: "array", description: "Asset balance changes observed during simulation" },
+          stateDiffs: { type: "array", description: "Storage and balance state diffs" },
+          logs: { type: "array", description: "Event logs emitted during simulation" },
+          callTrace: { description: "Nested call trace, or null if unavailable" },
         },
       },
     },

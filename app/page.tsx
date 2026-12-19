@@ -6,7 +6,7 @@ export default function Home() {
       <header className="flex items-center gap-3">
         <h1 className="text-lg font-semibold tracking-tight">onchainTools402</h1>
         <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-2 py-0.5 text-[11px] text-zinc-400">
-          x402 · Base USDC
+          Powered by x402
         </span>
       </header>
       <EndpointList />

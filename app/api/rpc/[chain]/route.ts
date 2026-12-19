@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { setSettlementOverrides } from "@x402/next";
 import { isRpcChain, rpcCall } from "@/lib/rpc";
-import { accepts, discovery, paid, SERVICE_NAME, SERVICE_TAGS, usd } from "@/lib/x402";
+import { accepts, discovery, isUptoPayment, paid, SERVICE_NAME, SERVICE_TAGS, usd } from "@/lib/x402";
 
 const HEAVY = /^(eth_getLogs|eth_call|eth_estimateGas|debug_|trace_)/;
 
@@ -23,7 +23,9 @@ async function handle(request: NextRequest, chain: string) {
   const body = await request.json();
   const result = await rpcCall(chain, body);
   const response = NextResponse.json(result);
-  setSettlementOverrides(response, { amount: usagePrice(body) });
+  if (isUptoPayment(request)) {
+    setSettlementOverrides(response, { amount: usagePrice(body) });
+  }
   return response;
 }
 

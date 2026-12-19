@@ -4,7 +4,7 @@ import { setSettlementOverrides } from "@x402/next";
 import { ERC20_ABI, MULTICALL3_ABI } from "@/lib/abis";
 import { EVM_CHAINS, evmClient, isEvmChain, type EvmChain } from "@/lib/rpc";
 import { NATIVE_SYMBOL, STABLES } from "@/lib/tokens";
-import { accepts, discovery, paid, SERVICE_NAME, SERVICE_TAGS, usd } from "@/lib/x402";
+import { accepts, discovery, isUptoPayment, paid, SERVICE_NAME, SERVICE_TAGS, usd } from "@/lib/x402";
 
 const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;
 
@@ -83,7 +83,9 @@ async function handle(request: NextRequest) {
     chains: results,
     totals: { nativeBySymbol, stablecoinsUsd: stablecoinsUsd.toFixed(6) },
   });
-  setSettlementOverrides(response, { amount: usd(chains.length * 0.001) });
+  if (isUptoPayment(request)) {
+    setSettlementOverrides(response, { amount: usd(chains.length * 0.001) });
+  }
   return response;
 }
 

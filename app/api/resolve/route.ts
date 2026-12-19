@@ -44,7 +44,7 @@ async function handle(request: NextRequest) {
       vm: "evm",
       address,
       ens: ens ?? null,
-      basename: resolvedBasename && resolvedBasename.endsWith(".base.eth") ? resolvedBasename : resolvedBasename,
+      basename: resolvedBasename || null,
       label: LABELS[address.toLowerCase()] ?? null,
     });
   }

@@ -1,5 +1,5 @@
 import { createCdpFacilitatorClient } from "@coinbase/cdp-sdk/x402";
-import type { FacilitatorClient, PaymentOption } from "@x402/core/http";
+import { decodePaymentSignatureHeader, type FacilitatorClient, type PaymentOption } from "@x402/core/http";
 import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import type { Network } from "@x402/core/types";
 import { BatchSettlementEvmScheme } from "@x402/evm/batch-settlement/server";
@@ -165,4 +165,18 @@ export function paid(
 export function usd(amount: number) {
   const floored = Math.max(0.001, Math.min(0.005, amount));
   return `$${floored.toFixed(3)}`;
+}
+
+export function isUptoPayment(request: NextRequest) {
+  const header = request.headers.get("payment-signature") ?? request.headers.get("x-payment");
+  if (!header) return false;
+  try {
+    const payload = decodePaymentSignatureHeader(header) as {
+      scheme?: string;
+      accepted?: { scheme?: string };
+    };
+    return (payload.accepted?.scheme ?? payload.scheme) === "upto";
+  } catch {
+    return false;
+  }
 }

@@ -18,6 +18,7 @@ const SVM_NETWORK: Network = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 export const SERVICE_NAME = "onchainTools402";
 export const SERVICE_TAGS = ["onchain", "tools", "utility", "rpc"];
 const PAYAI_URL = "https://facilitator.payai.network";
+const FALLBACK_ICON_URL = "https://onchain-tools-402-philbot403.vercel.app/icon.png";
 const BUILDER_CODE_RE = /^[a-z0-9_]{1,32}$/;
 const SVM_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
@@ -130,6 +131,14 @@ export function discovery(config: Parameters<typeof declareDiscoveryExtension>[0
   };
 }
 
+function iconUrl(request: NextRequest) {
+  const { protocol, hostname, origin } = request.nextUrl;
+  if (protocol !== "https:") return FALLBACK_ICON_URL;
+  if (hostname === "localhost" || hostname.endsWith(".localhost")) return FALLBACK_ICON_URL;
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname) || hostname.includes(":")) return FALLBACK_ICON_URL;
+  return `${origin}/icon.png`;
+}
+
 export function paid(
   key: string,
   path: string,
@@ -138,10 +147,12 @@ export function paid(
 ) {
   return async (request: NextRequest) => {
     try {
-      let wrapped = paidHandlers.get(key);
+      const icon = iconUrl(request);
+      const cacheKey = `${key}:${icon}`;
+      let wrapped = paidHandlers.get(cacheKey);
       if (!wrapped) {
-        wrapped = withX402(handler, { [path]: config() }, resourceServer());
-        paidHandlers.set(key, wrapped);
+        wrapped = withX402(handler, { [path]: { ...config(), iconUrl: icon } }, resourceServer());
+        paidHandlers.set(cacheKey, wrapped);
       }
       return await wrapped(request);
     } catch (error) {

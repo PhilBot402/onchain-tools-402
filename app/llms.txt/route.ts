@@ -1,6 +1,6 @@
 const BODY = `# onchainTools402
 
-> Pay-per-call onchain utility API powered by x402.
+> Core onchain utilities
 
 - Base URL: https://onchain-tools-402-philbot403.vercel.app
 - OpenAPI: https://onchain-tools-402-philbot403.vercel.app/openapi.json

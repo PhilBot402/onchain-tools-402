@@ -3,10 +3,16 @@ const spec = {
   info: {
     title: "onchainTools402",
     version: "0.1.0",
-    description:
-      "Pay-per-call onchain utility API powered by x402. Unpaid requests return HTTP 402 with PAYMENT-REQUIRED. Retry with PAYMENT-SIGNATURE or X-PAYMENT. USDC on Base (eip155:8453): batch-settlement, exact, and upto on metered routes. USDC on Solana (solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp): exact, and upto on metered routes. Paid routes advertise ERC-8021 builder code bc_7m4qmalr when configured. exact settlement uses the signed amount; upto settlement is metered up to the advertised max.",
+    description: "Core onchain utilities",
   },
   servers: [{ url: "https://onchain-tools-402-philbot403.vercel.app" }],
+  tags: [
+    {
+      name: "Payment",
+      description:
+        "Unpaid requests return HTTP 402 with PAYMENT-REQUIRED. Retry with PAYMENT-SIGNATURE or X-PAYMENT. USDC on Base (eip155:8453): batch-settlement, exact, and upto on metered routes. USDC on Solana (solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp): exact, and upto on metered routes. Paid routes advertise ERC-8021 builder code bc_7m4qmalr when configured. exact settlement uses the signed amount; upto settlement is metered up to the advertised max.",
+    },
+  ],
   paths: {
     "/llms.txt": {
       get: {

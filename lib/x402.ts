@@ -23,9 +23,15 @@ const BUILDER_CODE_RE = /^[a-z0-9_]{1,32}$/;
 const SVM_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 type PaidHandler = (request: NextRequest) => Promise<NextResponse>;
+type CachedChallenge = { body: string; headers: Array<[string, string]> };
+
+const UNPAID_CHALLENGE_LIMIT = 128;
+const UNPAID_GET_CACHE_CONTROL = "public, max-age=0, s-maxage=300, stale-while-revalidate=600";
+const UNPAID_CDN_CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=600";
 
 let cachedServer: x402ResourceServer | undefined;
 const paidHandlers = new Map<string, PaidHandler>();
+const unpaidChallenges = new Map<string, CachedChallenge>();
 
 function payTo() {
   const value = process.env.PAY_TO?.trim() ?? "";
@@ -139,6 +145,50 @@ function iconUrl(request: NextRequest) {
   return `${origin}/icon.png`;
 }
 
+function hasPaymentHeader(request: NextRequest) {
+  return Boolean(request.headers.get("payment-signature") ?? request.headers.get("x-payment"));
+}
+
+function isBrowserRequest(request: NextRequest) {
+  return (
+    (request.headers.get("accept") ?? "").includes("text/html") &&
+    (request.headers.get("user-agent") ?? "").includes("Mozilla")
+  );
+}
+
+function unpaidChallengeKey(routeKey: string, request: NextRequest) {
+  return `${routeKey}:${request.method}:${request.url}:${isBrowserRequest(request) ? "html" : "json"}`;
+}
+
+function cachedChallengeResponse(cached: CachedChallenge) {
+  return new NextResponse(cached.body, { status: 402, headers: cached.headers });
+}
+
+function rememberUnpaidChallenge(key: string, cached: CachedChallenge) {
+  if (unpaidChallenges.size >= UNPAID_CHALLENGE_LIMIT && !unpaidChallenges.has(key)) {
+    const oldest = unpaidChallenges.keys().next().value;
+    if (oldest) unpaidChallenges.delete(oldest);
+  }
+  unpaidChallenges.set(key, cached);
+}
+
+function applyPaidCacheHeaders(response: NextResponse) {
+  response.headers.set("Cache-Control", "no-store");
+  response.headers.set("Vercel-CDN-Cache-Control", "no-store");
+  return response;
+}
+
+function applyUnpaidCacheHeaders(response: NextResponse, method: string) {
+  response.headers.set("Vary", "PAYMENT-SIGNATURE, X-PAYMENT");
+  if (method === "GET" || method === "HEAD") {
+    response.headers.set("Cache-Control", UNPAID_GET_CACHE_CONTROL);
+    response.headers.set("Vercel-CDN-Cache-Control", UNPAID_CDN_CACHE_CONTROL);
+    return response;
+  }
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
 export function paid(
   key: string,
   path: string,
@@ -149,15 +199,28 @@ export function paid(
     try {
       const icon = iconUrl(request);
       const cacheKey = `${key}:${icon}`;
+      const unpaid = !hasPaymentHeader(request);
+      const challengeKey = unpaid ? unpaidChallengeKey(cacheKey, request) : "";
+      if (unpaid) {
+        const cached = unpaidChallenges.get(challengeKey);
+        if (cached) return cachedChallengeResponse(cached);
+      }
       let wrapped = paidHandlers.get(cacheKey);
       if (!wrapped) {
         wrapped = withX402(handler, { [path]: { ...config(), iconUrl: icon } }, resourceServer());
         paidHandlers.set(cacheKey, wrapped);
       }
-      return await wrapped(request);
+      const response = await wrapped(request);
+      if (!unpaid || response.status !== 402) return applyPaidCacheHeaders(response);
+      applyUnpaidCacheHeaders(response, request.method);
+      rememberUnpaidChallenge(challengeKey, {
+        body: await response.clone().text(),
+        headers: [...response.headers.entries()],
+      });
+      return response;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Payment configuration error";
-      return NextResponse.json({ error: message }, { status: 500 });
+      return applyPaidCacheHeaders(NextResponse.json({ error: message }, { status: 500 }));
     }
   };
 }

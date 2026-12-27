@@ -18,7 +18,7 @@ const SVM_NETWORK: Network = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 export const SERVICE_NAME = "onchainTools402";
 export const SERVICE_TAGS = ["onchain", "tools", "utility", "rpc"];
 const PAYAI_URL = "https://facilitator.payai.network";
-const FALLBACK_ICON_URL = "https://onchain-tools-402-philbot403.vercel.app/icon.png";
+const FALLBACK_ICON_URL = "https://onchain-tools-402.vercel.app/icon.png";
 const BUILDER_CODE_RE = /^[a-z0-9_]{1,32}$/;
 const SVM_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
@@ -113,6 +113,7 @@ export function accepts(batch: string, exact: string, upto?: string): PaymentOpt
   const receiver = payTo();
   const svm = svmPayTo();
   const options: PaymentOption[] = [
+    { scheme: "exact", price: exact, network: EVM_NETWORK, payTo: receiver },
     {
       scheme: "batch-settlement",
       price: batch,
@@ -120,7 +121,6 @@ export function accepts(batch: string, exact: string, upto?: string): PaymentOpt
       payTo: receiver,
       extra: { minDeposit: "100000" },
     },
-    { scheme: "exact", price: exact, network: EVM_NETWORK, payTo: receiver },
   ];
   if (svm) options.push({ scheme: "exact", price: exact, network: SVM_NETWORK, payTo: svm });
   if (upto) {

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 type Scheme = "batch" | "exact" | "upto";
 type QueryChain = "evm" | "base" | "ethereum" | "arbitrum" | "optimism" | "polygon" | "solana";
 
-const SSR_ORIGIN = "https://onchain-tools-402-philbot403.vercel.app";
+const SSR_ORIGIN = "https://onchain-tools-402.vercel.app";
 
 const CHAIN_LABEL: Record<QueryChain, string> = {
   evm: "EVM",

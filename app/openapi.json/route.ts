@@ -1,22 +1,39 @@
+const CALLDATA =
+  "0xa9059cbb00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000003e8";
+
+function paid(amount: string) {
+  return {
+    security: [] as [],
+    "x-payment-info": {
+      protocols: [{ x402: {} }],
+      price: { mode: "fixed" as const, currency: "USD", amount },
+    },
+  };
+}
+
 const spec = {
   openapi: "3.1.0",
   info: {
     title: "onchainTools402",
     version: "0.1.0",
     description: "Core onchain utilities",
+    contact: { email: "philbot402@mail.grokbot.com" },
+    "x-guidance":
+      "Pay per request with x402 for these onchain utilities. Unpaid calls to paid routes return HTTP 402 with a PAYMENT-REQUIRED header. Read /llms.txt or /openapi.json, then retry with PAYMENT-SIGNATURE or X-PAYMENT. Use GET or POST /api/calldata to decode EVM calldata, GET /api/resolve for ENS names and Basenames, GET /api/balances for native and stablecoin balances, POST /api/simulate for an EVM call, POST /api/trace for a deep EVM simulation, and POST /api/rpc/{chain} for JSON-RPC.",
   },
-  servers: [{ url: "https://onchain-tools-402-philbot403.vercel.app" }],
+  servers: [{ url: "https://onchain-tools-402.vercel.app" }],
   tags: [
     {
       name: "Payment",
       description:
-        "Unpaid requests return HTTP 402 with PAYMENT-REQUIRED. Retry with PAYMENT-SIGNATURE or X-PAYMENT. USDC on Base (eip155:8453): batch-settlement, exact, and upto on metered routes. USDC on Solana (solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp): exact, and upto on metered routes. Paid routes advertise ERC-8021 builder code bc_7m4qmalr when configured. exact settlement uses the signed amount; upto settlement is metered up to the advertised max.",
+        "Unpaid requests return HTTP 402 with PAYMENT-REQUIRED. Retry with PAYMENT-SIGNATURE or X-PAYMENT. USDC on Base (eip155:8453): exact, batch-settlement, and upto on metered routes. USDC on Solana (solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp): exact, and upto on metered routes. Paid routes advertise ERC-8021 builder code bc_7m4qmalr when configured. exact settlement uses the signed amount; upto settlement is metered up to the advertised max.",
     },
   ],
   paths: {
     "/llms.txt": {
       get: {
         summary: "LLM-oriented API summary",
+        security: [],
         responses: {
           "200": {
             description: "Plain-text API summary",
@@ -28,6 +45,7 @@ const spec = {
     "/openapi.json": {
       get: {
         summary: "OpenAPI document",
+        security: [],
         responses: {
           "200": {
             description: "OpenAPI 3.1.0 document",
@@ -39,13 +57,15 @@ const spec = {
     "/api/calldata": {
       get: {
         summary: "Decode EVM calldata",
-        description: "Price: batch-settlement $0.0008, exact $0.001.",
+        description: "Price: exact $0.001, batch-settlement $0.0008.",
+        ...paid("0.001"),
         parameters: [
           {
             name: "data",
             in: "query",
             required: true,
             schema: { type: "string" },
+            example: CALLDATA,
             description: "0x-prefixed calldata with a 4-byte selector",
           },
         ],
@@ -57,7 +77,8 @@ const spec = {
       },
       post: {
         summary: "Decode EVM calldata",
-        description: "Price: batch-settlement $0.0008, exact $0.001.",
+        description: "Price: exact $0.001, batch-settlement $0.0008.",
+        ...paid("0.001"),
         requestBody: {
           required: true,
           content: {
@@ -67,6 +88,7 @@ const spec = {
                 required: ["data"],
                 properties: { data: { type: "string", description: "0x-prefixed calldata with a 4-byte selector" } },
               },
+              example: { data: CALLDATA },
             },
           },
         },
@@ -80,13 +102,15 @@ const spec = {
     "/api/resolve": {
       get: {
         summary: "Resolve ENS, Basename, or reverse records",
-        description: "Price: batch-settlement $0.0008, exact $0.001.",
+        description: "Price: exact $0.001, batch-settlement $0.0008.",
+        ...paid("0.001"),
         parameters: [
           {
             name: "query",
             in: "query",
             required: true,
             schema: { type: "string" },
+            example: "vitalik.eth",
             description: "EVM address, ENS name ending in .eth, or Basename ending in .base.eth",
           },
         ],
@@ -101,14 +125,23 @@ const spec = {
       get: {
         summary: "Native and stablecoin balances",
         description:
-          "Price: batch-settlement $0.0016, exact $0.002, upto max $0.005. upto settlement is $0.001 per requested chain, minimum $0.001.",
+          "Price: exact $0.002, batch-settlement $0.0016, upto max $0.005. upto settlement is $0.001 per requested chain, minimum $0.001.",
+        ...paid("0.002"),
         parameters: [
-          { name: "address", in: "query", required: true, schema: { type: "string" }, description: "EVM address to query" },
+          {
+            name: "address",
+            in: "query",
+            required: true,
+            schema: { type: "string" },
+            example: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+            description: "EVM address to query",
+          },
           {
             name: "chains",
             in: "query",
             required: false,
             schema: { type: "string" },
+            example: "base,ethereum",
             description: "Comma-separated chains: base, ethereum, arbitrum, optimism, polygon. Defaults to all.",
           },
         ],
@@ -122,10 +155,21 @@ const spec = {
     "/api/simulate": {
       post: {
         summary: "Simulate an EVM contract call",
-        description: "Price: batch-settlement $0.0016, exact $0.002.",
+        description: "Price: exact $0.002, batch-settlement $0.0016.",
+        ...paid("0.002"),
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { $ref: "#/components/schemas/SimulateRequest" } } },
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/SimulateRequest" },
+              example: {
+                chain: "base",
+                from: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+                to: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+                data: "0x70a08231000000000000000000000000d8da6bf26964af9d7eed9e03e53415d37aa96045",
+              },
+            },
+          },
         },
         responses: {
           "200": { description: "Simulation result", content: { "application/json": { schema: { $ref: "#/components/schemas/Simulate" } } } },
@@ -137,10 +181,21 @@ const spec = {
     "/api/trace": {
       post: {
         summary: "Deep EVM simulation with traces",
-        description: "Price: batch-settlement $0.008, exact $0.01. Returns 503 if the deep simulation provider is not configured.",
+        description: "Price: exact $0.01, batch-settlement $0.008. Returns 503 if the deep simulation provider is not configured.",
+        ...paid("0.01"),
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { $ref: "#/components/schemas/TraceRequest" } } },
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/TraceRequest" },
+              example: {
+                chain: "base",
+                from: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+                to: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+                data: "0x70a08231000000000000000000000000d8da6bf26964af9d7eed9e03e53415d37aa96045",
+              },
+            },
+          },
         },
         responses: {
           "200": { description: "Trace result", content: { "application/json": { schema: { $ref: "#/components/schemas/Trace" } } } },
@@ -158,18 +213,25 @@ const spec = {
       post: {
         summary: "Proxy a JSON-RPC request",
         description:
-          "Price: batch-settlement $0.0008, exact $0.001, upto max $0.005. upto settlement is $0.001 per call, or $0.002 for eth_getLogs, eth_call, eth_estimateGas, debug_*, and trace_*.",
+          "Price: exact $0.001, batch-settlement $0.0008, upto max $0.005. upto settlement is $0.001 per call, or $0.002 for eth_getLogs, eth_call, eth_estimateGas, debug_*, and trace_*.",
+        ...paid("0.001"),
         parameters: [
           {
             name: "chain",
             in: "path",
             required: true,
             schema: { type: "string", enum: ["base", "ethereum", "arbitrum", "optimism", "polygon", "solana"] },
+            example: "base",
           },
         ],
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { $ref: "#/components/schemas/JsonRpcRequest" } } },
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/JsonRpcRequest" },
+              example: { jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] },
+            },
+          },
         },
         responses: {
           "200": { description: "JSON-RPC response", content: { "application/json": { schema: { $ref: "#/components/schemas/JsonRpcResponse" } } } },

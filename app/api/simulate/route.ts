@@ -1,29 +1,8 @@
-import { decodeErrorResult, type Hex } from "viem";
+import { type Abi, type Hex } from "viem";
 import { NextRequest, NextResponse } from "next/server";
+import { revertReason } from "@/lib/revert";
 import { evmClient, isEvmChain } from "@/lib/rpc";
 import { accepts, discovery, paid, SERVICE_NAME, SERVICE_TAGS } from "@/lib/x402";
-
-function decodeRevert(data: Hex | undefined) {
-  if (!data || data === "0x") return null;
-  try {
-    const decoded = decodeErrorResult({ data });
-    if (decoded.errorName === "Error") return String(decoded.args?.[0] ?? "Error");
-    if (decoded.errorName === "Panic") return `Panic(${decoded.args?.[0]})`;
-    return decoded.errorName;
-  } catch {
-    if (data.startsWith("0x08c379a2")) {
-      try {
-        return decodeErrorResult({
-          data,
-          abi: [{ type: "error", name: "Error", inputs: [{ type: "string", name: "message" }] }],
-        }).args?.[0] as string;
-      } catch {
-        return data;
-      }
-    }
-    return data;
-  }
-}
 
 async function handle(request: NextRequest) {
   const body = (await request.json()) as {
@@ -33,6 +12,7 @@ async function handle(request: NextRequest) {
     data?: string;
     value?: string;
     blockTag?: "latest" | "pending" | "safe" | "finalized";
+    abi?: Abi;
   };
   if (!body.chain || !isEvmChain(body.chain) || !body.to) {
     return NextResponse.json({ error: "chain and to are required" }, { status: 400 });
@@ -55,14 +35,13 @@ async function handle(request: NextRequest) {
       revertReason: null,
     });
   }
-  const err = call.reason as { data?: Hex; cause?: { data?: Hex }; shortMessage?: string };
-  const revertData = err.data ?? err.cause?.data;
+  const decoded = revertReason(call.reason, Array.isArray(body.abi) ? body.abi : undefined);
   return NextResponse.json({
     success: false,
     chain: body.chain,
     gasUsed: gas.status === "fulfilled" ? gas.value.toString() : null,
-    returnData: revertData ?? "0x",
-    revertReason: decodeRevert(revertData) ?? err.shortMessage ?? "execution reverted",
+    returnData: decoded.returnData,
+    revertReason: decoded.revertReason,
   });
 }
 

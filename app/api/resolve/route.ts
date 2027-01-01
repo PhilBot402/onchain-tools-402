@@ -3,6 +3,7 @@ import { base } from "viem/chains";
 import { normalize } from "viem/ens";
 import { NextRequest, NextResponse } from "next/server";
 import { L2_RESOLVER_ABI } from "@/lib/abis";
+import { resolveEnsAddress } from "@/lib/ens";
 import { evmClient } from "@/lib/rpc";
 import { LABELS } from "@/lib/tokens";
 import { accepts, discovery, paid, SERVICE_NAME, SERVICE_TAGS } from "@/lib/x402";
@@ -60,7 +61,7 @@ async function handle(request: NextRequest) {
           args: [namehash(normalize(name))],
         })
         .catch(() => null)) ??
-      (await ethereum.getEnsAddress({ name: normalize(name) }).catch(() => null));
+      (await resolveEnsAddress(ethereum, name));
     return NextResponse.json({
       query,
       vm: "evm",
@@ -72,7 +73,7 @@ async function handle(request: NextRequest) {
   }
 
   if (name.endsWith(".eth")) {
-    const address = await ethereum.getEnsAddress({ name: normalize(name) }).catch(() => null);
+    const address = await resolveEnsAddress(ethereum, name);
     return NextResponse.json({
       query,
       vm: "evm",

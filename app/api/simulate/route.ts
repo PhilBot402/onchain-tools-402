@@ -1,5 +1,6 @@
 import { type Abi, type Hex } from "viem";
 import { NextRequest, NextResponse } from "next/server";
+import { resolveEvmAddress } from "@/lib/address";
 import { revertReason } from "@/lib/revert";
 import { evmClient, isEvmChain } from "@/lib/rpc";
 import { accepts, discovery, paid, SERVICE_NAME, SERVICE_TAGS } from "@/lib/x402";
@@ -17,10 +18,24 @@ async function handle(request: NextRequest) {
   if (!body.chain || !isEvmChain(body.chain) || !body.to) {
     return NextResponse.json({ error: "chain and to are required" }, { status: 400 });
   }
+  const to = await resolveEvmAddress(body.to);
+  if (!to) {
+    return NextResponse.json(
+      { error: "to must be an EVM address, ENS name, or Basename" },
+      { status: 400 },
+    );
+  }
+  const from = body.from ? await resolveEvmAddress(body.from) : undefined;
+  if (body.from && !from) {
+    return NextResponse.json(
+      { error: "from must be an EVM address, ENS name, or Basename" },
+      { status: 400 },
+    );
+  }
   const client = evmClient(body.chain);
   const tx = {
-    account: body.from as Hex | undefined,
-    to: body.to as Hex,
+    account: from ?? undefined,
+    to,
     data: (body.data ?? "0x") as Hex,
     value: body.value ? BigInt(body.value) : undefined,
     blockTag: body.blockTag ?? "latest",
@@ -67,8 +82,8 @@ export const POST = paid("POST /api/simulate", "/api/simulate", handle, () => ({
           enum: ["base", "ethereum", "arbitrum", "optimism", "polygon"],
           description: "EVM chain to simulate against",
         },
-        from: { type: "string", description: "Optional sender address" },
-        to: { type: "string", description: "Contract or recipient address" },
+        from: { type: "string", description: "Optional sender EVM address, ENS name, or Basename" },
+        to: { type: "string", description: "Contract or recipient EVM address, ENS name, or Basename" },
         data: { type: "string", description: "0x-prefixed calldata; defaults to 0x" },
         value: { type: "string", description: "Optional wei value as a decimal string" },
         blockTag: {

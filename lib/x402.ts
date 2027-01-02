@@ -1,10 +1,14 @@
 import { createCdpFacilitatorClient } from "@coinbase/cdp-sdk/x402";
 import { decodePaymentSignatureHeader, type FacilitatorClient, type PaymentOption } from "@x402/core/http";
 import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
-import type { Network } from "@x402/core/types";
+import type { Network, SupportedResponse } from "@x402/core/types";
 import { BatchSettlementEvmScheme } from "@x402/evm/batch-settlement/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { UptoEvmScheme } from "@x402/evm/upto/server";
+import {
+  declareEip2612GasSponsoringExtension,
+  declareErc20ApprovalGasSponsoringExtension,
+} from "@x402/extensions";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { BUILDER_CODE, declareBuilderCodeExtension } from "@x402/extensions/builder-code";
 import { withX402, type RouteConfig } from "@x402/next";
@@ -50,16 +54,50 @@ function usingCdp() {
   return Boolean(process.env.CDP_API_KEY_ID?.trim() && process.env.CDP_API_KEY_SECRET?.trim());
 }
 
+function canonicalEvmUptoFacilitatorAddress(supported: SupportedResponse) {
+  const signers = [
+    ...new Set((supported.signers["eip155:*"] ?? []).filter((signer) => isAddress(signer)).map((signer) => getAddress(signer))),
+  ].sort((left, right) => left.toLowerCase().localeCompare(right.toLowerCase()));
+  if (signers[0]) return signers[0];
+  const advertised = supported.kinds.find(
+    (kind) => kind.x402Version === 2 && kind.scheme === "upto" && kind.network === EVM_NETWORK,
+  )?.extra?.facilitatorAddress;
+  return typeof advertised === "string" && isAddress(advertised) ? getAddress(advertised) : undefined;
+}
+
+function stabilizeUptoFacilitatorAddress(supported: SupportedResponse): SupportedResponse {
+  const facilitatorAddress = canonicalEvmUptoFacilitatorAddress(supported);
+  if (!facilitatorAddress) return supported;
+  return {
+    ...supported,
+    kinds: supported.kinds.map((kind) => {
+      if (kind.x402Version !== 2 || kind.scheme !== "upto" || kind.network !== EVM_NETWORK) return kind;
+      return {
+        ...kind,
+        extra: {
+          ...kind.extra,
+          facilitatorAddress,
+        },
+      };
+    }),
+  };
+}
+
 function facilitatorClient(): FacilitatorClient {
-  if (usingCdp()) return createCdpFacilitatorClient();
-  const inner = new HTTPFacilitatorClient({ url: PAYAI_URL });
+  const inner = usingCdp()
+    ? createCdpFacilitatorClient()
+    : new HTTPFacilitatorClient({
+        url: process.env.FACILITATOR_URL?.trim() || PAYAI_URL,
+      });
   const receiver = payTo();
   const svm = svmPayTo();
+  const patchPayAiExtras = !usingCdp();
   return {
     verify: (payload, requirements) => inner.verify(payload, requirements),
     settle: (payload, requirements) => inner.settle(payload, requirements),
     getSupported: async () => {
       const supported = await inner.getSupported();
+      if (!patchPayAiExtras) return stabilizeUptoFacilitatorAddress(supported);
       const kinds = supported.kinds.map((kind) => {
         if (kind.scheme !== "batch-settlement" || kind.network !== EVM_NETWORK) return kind;
         return {
@@ -85,7 +123,7 @@ function facilitatorClient(): FacilitatorClient {
           extra: { ...(exact?.extra ?? {}), receiverAuthorizer: svm },
         });
       }
-      return { ...supported, kinds };
+      return stabilizeUptoFacilitatorAddress({ ...supported, kinds });
     },
   };
 }
@@ -134,6 +172,8 @@ export function discovery(config: Parameters<typeof declareDiscoveryExtension>[0
   return {
     ...declareDiscoveryExtension(config),
     ...builderExtensions(),
+    ...declareEip2612GasSponsoringExtension(),
+    ...declareErc20ApprovalGasSponsoringExtension(),
   };
 }
 

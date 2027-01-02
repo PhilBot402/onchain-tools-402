@@ -15,6 +15,8 @@ USDC:
 
 Paid routes advertise ERC-8021 builder code \`bc_7m4qmalr\` when configured.
 
+Paid routes advertise \`eip2612GasSponsoring\` and \`erc20ApprovalGasSponsoring\` so Permit2 clients can approve USDC without holding ETH.
+
 \`exact\` settlement uses the signed advertised amount. \`upto\` settlement is metered and capped at the advertised max.
 
 ## Endpoints
@@ -33,15 +35,15 @@ Response: \`query\`, \`vm\`, \`address\`, \`ens\`, \`basename\`, \`label\` (null
 Price: batch $0.0008, exact $0.001.
 
 ### GET /api/balances
-Native and stablecoin balances. Query: \`address\` (required), \`chains\` (comma-separated \`base,ethereum,arbitrum,optimism,polygon\`; default all).
+Native and stablecoin balances. Query: \`address\` (required EVM address, ENS name ending in \`.eth\`, or Basename ending in \`.base.eth\`), \`chains\` (comma-separated \`base,ethereum,arbitrum,optimism,polygon\`; default all).
 Price: batch $0.0016, exact $0.002, upto max $0.005 ($0.001 per chain, min $0.001).
 
 ### POST /api/simulate
-Simulate an EVM call. JSON: \`chain\`, \`to\` required; optional \`from\`, \`data\`, \`value\`, \`blockTag\` (\`latest\`|\`pending\`|\`safe\`|\`finalized\`).
+Simulate an EVM call. JSON: \`chain\`, \`to\` required; optional \`from\`, \`data\`, \`value\`, \`blockTag\` (\`latest\`|\`pending\`|\`safe\`|\`finalized\`). \`from\` and \`to\` accept an EVM address, ENS name, or Basename.
 Price: batch $0.0016, exact $0.002.
 
 ### POST /api/trace
-Deep EVM simulation. JSON: \`chain\`, \`from\`, \`to\` required; optional \`data\`, \`value\`, \`gas\`, \`blockNumber\`, \`stateOverrides\`. Returns 503 if the provider is unset.
+Deep EVM simulation. JSON: \`chain\`, \`from\`, \`to\` required; optional \`data\`, \`value\`, \`gas\`, \`blockNumber\`, \`stateOverrides\`. \`from\` and \`to\` accept an EVM address, ENS name, or Basename. Returns 503 if the provider is unset.
 Price: batch $0.008, exact $0.01.
 
 ### POST /api/rpc/{chain}

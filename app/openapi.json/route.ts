@@ -134,7 +134,7 @@ const spec = {
             required: true,
             schema: { type: "string" },
             example: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
-            description: "EVM address to query",
+            description: "EVM address, ENS name ending in .eth, or Basename ending in .base.eth",
           },
           {
             name: "chains",
@@ -333,8 +333,8 @@ const spec = {
         required: ["chain", "to"],
         properties: {
           chain: { type: "string", enum: ["base", "ethereum", "arbitrum", "optimism", "polygon"] },
-          from: { type: "string" },
-          to: { type: "string" },
+          from: { type: "string", description: "Optional sender EVM address, ENS name, or Basename" },
+          to: { type: "string", description: "Contract or recipient EVM address, ENS name, or Basename" },
           data: { type: "string" },
           value: { type: "string" },
           blockTag: { type: "string", enum: ["latest", "pending", "safe", "finalized"] },
@@ -356,8 +356,8 @@ const spec = {
         required: ["chain", "from", "to"],
         properties: {
           chain: { type: "string", enum: ["base", "ethereum", "arbitrum", "optimism", "polygon"] },
-          from: { type: "string" },
-          to: { type: "string" },
+          from: { type: "string", description: "Sender EVM address, ENS name, or Basename" },
+          to: { type: "string", description: "Contract or recipient EVM address, ENS name, or Basename" },
           data: { type: "string" },
           value: { type: "string" },
           gas: { type: "number" },

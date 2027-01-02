@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveEvmAddress } from "@/lib/address";
 import { isEvmChain, type EvmChain } from "@/lib/rpc";
 import { accepts, discovery, paid, SERVICE_NAME, SERVICE_TAGS } from "@/lib/x402";
 
@@ -35,11 +36,19 @@ async function handle(request: NextRequest) {
   if (!body.chain || !isEvmChain(body.chain) || !body.from || !body.to) {
     return NextResponse.json({ error: "chain, from, and to are required" }, { status: 400 });
   }
+  const from = await resolveEvmAddress(body.from);
+  const to = await resolveEvmAddress(body.to);
+  if (!from || !to) {
+    return NextResponse.json(
+      { error: "from and to must be an EVM address, ENS name, or Basename" },
+      { status: 400 },
+    );
+  }
 
   const payload: Record<string, unknown> = {
     network_id: NETWORK_ID[body.chain],
-    from: body.from,
-    to: body.to,
+    from,
+    to,
     input: body.data ?? "0x",
     value: body.value ?? "0",
     gas: body.gas ?? 8_000_000,
@@ -115,8 +124,8 @@ export const POST = paid("POST /api/trace", "/api/trace", handle, () => ({
           enum: ["base", "ethereum", "arbitrum", "optimism", "polygon"],
           description: "EVM chain to simulate against",
         },
-        from: { type: "string", description: "Sender address" },
-        to: { type: "string", description: "Contract or recipient address" },
+        from: { type: "string", description: "Sender EVM address, ENS name, or Basename" },
+        to: { type: "string", description: "Contract or recipient EVM address, ENS name, or Basename" },
         data: { type: "string", description: "0x-prefixed calldata; defaults to 0x" },
         value: { type: "string", description: "Optional wei value as a decimal string" },
         gas: { type: "number", description: "Optional gas limit; defaults to 8000000" },

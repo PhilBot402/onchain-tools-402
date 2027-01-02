@@ -1,7 +1,8 @@
-import { formatUnits, getAddress, isAddress } from "viem";
+import { formatUnits } from "viem";
 import { NextRequest, NextResponse } from "next/server";
 import { setSettlementOverrides } from "@x402/next";
 import { ERC20_ABI, MULTICALL3_ABI } from "@/lib/abis";
+import { resolveEvmAddress } from "@/lib/address";
 import { EVM_CHAINS, evmClient, isEvmChain, type EvmChain } from "@/lib/rpc";
 import { NATIVE_SYMBOL, STABLES } from "@/lib/tokens";
 import { accepts, discovery, isUptoPayment, paid, SERVICE_NAME, SERVICE_TAGS, usd } from "@/lib/x402";
@@ -61,11 +62,17 @@ async function chainBalances(chain: EvmChain, address: `0x${string}`) {
 }
 
 async function handle(request: NextRequest) {
-  const addressRaw = request.nextUrl.searchParams.get("address") ?? "";
-  if (!isAddress(addressRaw)) {
+  const addressRaw = request.nextUrl.searchParams.get("address")?.trim() ?? "";
+  if (!addressRaw) {
     return NextResponse.json({ error: "address is required" }, { status: 400 });
   }
-  const address = getAddress(addressRaw);
+  const address = await resolveEvmAddress(addressRaw);
+  if (!address) {
+    return NextResponse.json(
+      { error: "address must be an EVM address, ENS name, or Basename" },
+      { status: 400 },
+    );
+  }
   const chains = parseChains(request.nextUrl.searchParams.get("chains"));
   const results = await Promise.all(chains.map((chain) => chainBalances(chain, address)));
 
@@ -91,7 +98,7 @@ async function handle(request: NextRequest) {
 
 export const GET = paid("GET /api/balances", "/api/balances", handle, () => ({
   accepts: accepts("$0.0016", "$0.002", "$0.005"),
-  description: "Return native and stablecoin balances for an EVM address across supported chains.",
+  description: "Return native and stablecoin balances for an EVM address, ENS name, or Basename across supported chains.",
   mimeType: "application/json",
   serviceName: SERVICE_NAME,
   tags: SERVICE_TAGS,
@@ -100,7 +107,10 @@ export const GET = paid("GET /api/balances", "/api/balances", handle, () => ({
     inputSchema: {
       type: "object",
       properties: {
-        address: { type: "string", description: "EVM address to query" },
+        address: {
+          type: "string",
+          description: "EVM address, ENS name ending in .eth, or Basename ending in .base.eth",
+        },
         chains: {
           type: "string",
           description: "Comma-separated chains: base, ethereum, arbitrum, optimism, polygon. Defaults to all.",
